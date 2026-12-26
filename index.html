@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stand Mașini Electrice: Simulator montaj laborator</title>
+  <link rel="stylesheet" href="styles.css?v=2026-12-26.2">
+  <script type="module" src="js/app.js?v=2026-12-26.2"></script>
+</head>
+<body>
+  <a class="skip-link" href="#stand-area">Sari la panoul standului</a>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="btn-icon-text" id="btn-toggle-sidebar" aria-expanded="true" aria-controls="sidebar">
+        <span aria-hidden="true">☰</span>
+        <span>Scheme</span>
+      </button>
+      <div class="brand">
+        <h1>Stand Mașini Electrice</h1>
+        <p class="brand-sub" id="active-circuit-subtitle">Selectează o schemă din listă</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls" role="toolbar" aria-label="Mod de lucru și acțiuni">
+      <div class="segmented" role="group" aria-label="Mod exersare">
+        <button type="button" class="seg-btn is-active" data-mode="practice" aria-pressed="true">Examen</button>
+        <button type="button" class="seg-btn" data-mode="guided" aria-pressed="false">Pas cu pas</button>
+        <button type="button" class="seg-btn" data-mode="solution" aria-pressed="false">Soluție</button>
+      </div>
+
+      <button type="button" class="btn btn-secondary" id="btn-open-ref">Schemă originală</button>
+      <button type="button" class="btn btn-primary" id="btn-verify">Verifică montajul</button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Lista schemelor de laborator">
+      <div class="sidebar-head">
+        <h2>Scheme de laborator</h2>
+        <div class="filter-row" role="group" aria-label="Filtrare după număr de mașini">
+          <button type="button" class="filter-btn is-active" data-filter="single" aria-pressed="true">1 mașină (Examen)</button>
+          <button type="button" class="filter-btn" data-filter="all" aria-pressed="false">Toate</button>
+          <button type="button" class="filter-btn" data-filter="full" aria-pressed="false">2 mașini</button>
+        </div>
+      </div>
+
+      <div class="sidebar-list" id="circuit-list"></div>
+
+      <div class="sidebar-foot">
+        <p class="progress-summary" id="progress-summary">0 din 17 verificate</p>
+        <p class="sidebar-note">Notațiile bornelor urmăresc panoul real al standului Modmeca.</p>
+      </div>
+    </aside>
+
+    <main class="workspace" id="stand-area">
+      <section class="bench-toolbar" aria-label="Unelte fire">
+        <div class="wire-palette" role="group" aria-label="Culoarea firului">
+          <span class="toolbar-label">Culoare fir:</span>
+          <div id="color-swatches" class="color-swatches"></div>
+        </div>
+
+        <div class="bench-actions">
+          <button type="button" class="btn btn-ghost" id="btn-undo" disabled>Anulează ultimul fir</button>
+          <button type="button" class="btn btn-ghost" id="btn-clear">Șterge toate firele</button>
+          <label class="toggle-label" for="toggle-xray">
+            <input type="checkbox" id="toggle-xray">
+            <span>Estompează firele</span>
+          </label>
+        </div>
+      </section>
+
+      <div id="guided-banner" class="guided-banner" hidden aria-live="polite">
+        <div class="guided-text">
+          <strong id="guided-step-title">Pasul 1</strong>
+          <p id="guided-step-desc"></p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="btn-auto-step">Arată acest fir</button>
+      </div>
+
+      <div id="status-banner" class="status-banner" hidden aria-live="polite"></div>
+
+      <div id="selection-hint" class="selection-hint" hidden aria-live="polite"></div>
+
+      <div class="stand-scroll" id="stand-scroll">
+        <div class="stand-stage" id="stand-stage">
+          <div class="stand-rail" id="stand-rail">
+            <!-- White enameled stand panels rendered by JS -->
+          </div>
+          <div class="bench-shelf" id="bench-shelf">
+            <!-- Dynamic bench instruments (Chauvin Arnoux, transformer, rheostats, etc.) rendered by JS -->
+          </div>
+          <svg class="wire-layer" id="wire-layer" aria-hidden="true"></svg>
+        </div>
+      </div>
+
+      <section class="inspector-grid" aria-label="Informații montaj și lista firelor">
+        <article class="info-panel">
+          <div class="panel-head-row">
+            <h2 id="info-title">Descriere schemă</h2>
+            <span class="mode-tag" id="info-mode-tag">1 mașină</span>
+          </div>
+          <p id="info-desc" class="info-desc"></p>
+          <p id="info-notes" class="info-notes"></p>
+          <div id="sim-readings" class="sim-readings" hidden>
+            <h3>Valori simulate la punerea sub tensiune</h3>
+            <p class="sim-disclaimer">Valori orientative pentru verificare vizuală (nu provin dintr-o măsurătoare reală).</p>
+            <div id="sim-readings-grid" class="sim-readings-grid"></div>
+          </div>
+        </article>
+
+        <article class="wires-panel">
+          <div class="panel-head-row">
+            <h2>Fire conectate</h2>
+            <span class="wire-count" id="wire-count">0 fire</span>
+          </div>
+          <div id="wire-list-wrap" class="wire-list-wrap">
+            <p class="empty-state" id="wire-empty">Nu există fire conectate încă. Apasă pe o bornă, apoi pe borna destinație.</p>
+            <ul class="wire-list" id="wire-list"></ul>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="ref-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ref-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="ref-modal-title">Schema originală</h2>
+          <p class="modal-sub" id="ref-modal-sub"></p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="btn-close-ref" aria-label="Închide fereastra">Închide (Esc)</button>
+      </div>
+      <div class="modal-body">
+        <img id="ref-modal-img" src="" alt="Schema originală de montaj" width="1200" height="700">
+      </div>
+    </div>
+  </div>
+</body>
+</html>

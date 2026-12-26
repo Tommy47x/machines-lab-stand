@@ -1,0 +1,8 @@
+# Private local reference files (never publish)
+docs/
+panel_crops/
+refs/
+*.pdf
+*.txt
+.DS_Store
+Thumbs.db
