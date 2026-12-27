@@ -3,7 +3,7 @@ import { CIRCUITS } from './circuits.js';
 import { checkHazards, getNextGuidedStep, validateCircuit } from './validator.js';
 
 // Bump APP_BUILD_VERSION whenever any schematic or panel layout changes so stale cached progress resets automatically.
-const APP_BUILD_VERSION = '2026-12-27.1';
+const APP_BUILD_VERSION = '2026-12-27.2';
 const STORAGE_KEY = 'stand_masini_electrice_verified_v2';
 
 const MACHINE_OPTIONS = [
@@ -1208,7 +1208,8 @@ function handleSupplyToggle(key, turnOn) {
   saveVerified();
   renderSidebar();
   showStatus('ok', `Alimentarea ${key.toUpperCase()} este pornită. Montajul este corect!`, [
-    'Vezi valorile simulate pe panoul Modmeca și în secțiunea de mai jos.'
+    'Vezi valorile simulate pe panoul Modmeca și în secțiunea de mai jos.',
+    ...(res.equivalentNotes || [])
   ]);
   renderStandPanels();
   renderBenchShelf();
@@ -1256,6 +1257,9 @@ function runVerification() {
       : ['Această jumătate de schemă nu folosește surse CC/CA de pe panoul Alimentare (este corect conectată).'];
     if (state.mode === 'practice') {
       extra.push(`Hint-uri folosite: ${state.hintsUsed}.`);
+    }
+    if (res.equivalentNotes && res.equivalentNotes.length > 0) {
+      extra.push(...res.equivalentNotes);
     }
     showStatus('ok', `Montaj corect! (${res.completedNets}/${res.totalNets} noduri electrice verificate)`, extra);
     return;
