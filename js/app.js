@@ -3,8 +3,14 @@ import { CIRCUITS } from './circuits.js';
 import { checkHazards, getNextGuidedStep, validateCircuit } from './validator.js';
 
 // Bump APP_BUILD_VERSION whenever any schematic or panel layout changes so stale cached progress resets automatically.
-const APP_BUILD_VERSION = '2026-12-26.2';
+const APP_BUILD_VERSION = '2026-12-27.1';
 const STORAGE_KEY = 'stand_masini_electrice_verified_v2';
+
+const MACHINE_OPTIONS = [
+  { id: 'ms', label: 'Mașina sincronă', tag: 'MS / GS' },
+  { id: 'mi', label: 'Mașina asincronă', tag: 'MI' },
+  { id: 'mcc', label: 'Mașina de curent continuu', tag: 'MCC' }
+];
 
 const state = {
   filter: 'single',
@@ -12,6 +18,10 @@ const state = {
   mode: 'practice', // 'practice' | 'guided' | 'solution'
   wireColor: 'red',
   selectedSocket: null,
+  selectedMachines: [], // Chosen machine(s) in Examen mode: subset of ['ms', 'mi', 'mcc']
+  examRefCollapsed: false,
+  hintState: null, // { title, desc, from, to, highlight }
+  hintsUsed: 0,
   wires: [], // { id, from, to, color }
   nextWireUid: 1,
   powered: { '400vca': false, '220vcc': false, '110vcc': false },
@@ -31,8 +41,25 @@ const els = {
   colorSwatches: document.getElementById('color-swatches'),
   btnUndo: document.getElementById('btn-undo'),
   btnClear: document.getElementById('btn-clear'),
+  btnHint: document.getElementById('btn-hint'),
   btnVerify: document.getElementById('btn-verify'),
   toggleXray: document.getElementById('toggle-xray'),
+  examSetupGrid: document.getElementById('exam-setup-grid'),
+  examRefSub: document.getElementById('exam-ref-sub'),
+  examRefBody: document.getElementById('exam-ref-body'),
+  examRefImg: document.getElementById('exam-ref-img'),
+  btnExamZoom: document.getElementById('btn-exam-zoom'),
+  btnExamImgZoom: document.getElementById('btn-exam-img-zoom'),
+  btnExamToggleImg: document.getElementById('btn-exam-toggle-img'),
+  examMachineTitle: document.getElementById('exam-machine-title'),
+  examMachineSub: document.getElementById('exam-machine-sub'),
+  machinePicker: document.getElementById('machine-picker'),
+  machinePickedStatus: document.getElementById('machine-picked-status'),
+  hintBanner: document.getElementById('hint-banner'),
+  hintTitle: document.getElementById('hint-title'),
+  hintDesc: document.getElementById('hint-desc'),
+  btnHintHighlight: document.getElementById('btn-hint-highlight'),
+  btnHintDismiss: document.getElementById('btn-hint-dismiss'),
   guidedBanner: document.getElementById('guided-banner'),
   guidedStepTitle: document.getElementById('guided-step-title'),
   guidedStepDesc: document.getElementById('guided-step-desc'),
@@ -169,7 +196,7 @@ function renderSidebar() {
     }
   }
 
-  els.progressSummary.textContent = `${state.verifiedIds.size} din ${CIRCUITS.length} verificate (rev. ${APP_BUILD_VERSION.split('.').pop()})`;
+  els.progressSummary.textContent = `${state.verifiedIds.size} din ${CIRCUITS.length} verificate (v${APP_BUILD_VERSION})`;
 }
 
 function createSocketEl({ id, label, color }) {
@@ -489,26 +516,171 @@ function renderModmecaPanel() {
   return panel;
 }
 
+function requiredMachines(circuit) {
+  return circuit.machinePanels.filter(m => m !== 'modmeca');
+}
+
+function machineLabel(id) {
+  const opt = MACHINE_OPTIONS.find(m => m.id === id);
+  return opt ? `${opt.label} (${opt.tag})` : id.toUpperCase();
+}
+
+function socketBelongsToMachine(socketId) {
+  if (socketId.startsWith('ms_')) return 'ms';
+  if (socketId.startsWith('mi_')) return 'mi';
+  if (socketId.startsWith('mcc_')) return 'mcc';
+  return null;
+}
+
+function checkMachineSelection(circuit) {
+  if (state.mode !== 'practice') return { ok: true };
+  const req = requiredMachines(circuit);
+  const picked = state.selectedMachines;
+
+  if (picked.length === 0) {
+    return {
+      ok: false,
+      kind: 'missing',
+      title: 'Nu ai identificat încă mașina de pe stand.',
+      details: [`Schema cere ${req.length === 1 ? '1 mașină' : '2 mașini'}. Alege mașina din panoul „Identifică mașina corectă” de deasupra standului.`]
+    };
+  }
+
+  const reqSorted = [...req].sort().join(',');
+  const pickedSorted = [...picked].sort().join(',');
+  if (reqSorted !== pickedSorted) {
+    const pickedNames = picked.map(machineLabel).join(' + ');
+    const reqNames = req.map(machineLabel).join(' + ');
+    return {
+      ok: false,
+      kind: 'wrong',
+      title: 'EXAMEN PICAT: Mașină greșită!',
+      details: [
+        `Ai selectat: ${pickedNames}.`,
+        `Schema cere: ${reqNames}.`,
+        'La testul de laborator, alegerea mașinii greșite duce la picare directă.'
+      ]
+    };
+  }
+  return { ok: true };
+}
+
+function selectExamMachine(machineId) {
+  const circuit = getActiveCircuit();
+  const reqCount = requiredMachines(circuit).length;
+  let next;
+
+  if (reqCount === 1) {
+    next = state.selectedMachines[0] === machineId ? [] : [machineId];
+  } else {
+    if (state.selectedMachines.includes(machineId)) {
+      next = state.selectedMachines.filter(id => id !== machineId);
+    } else if (state.selectedMachines.length < reqCount) {
+      next = [...state.selectedMachines, machineId];
+    } else {
+      next = [...state.selectedMachines.slice(1), machineId];
+    }
+  }
+
+  const removed = state.selectedMachines.filter(id => !next.includes(id));
+  if (removed.length > 0) {
+    // Drop wires attached to a machine panel that was just removed from the stand
+    state.wires = state.wires.filter(w => {
+      const m1 = socketBelongsToMachine(w.from);
+      const m2 = socketBelongsToMachine(w.to);
+      return !(removed.includes(m1) || removed.includes(m2));
+    });
+    if (state.selectedSocket && removed.includes(socketBelongsToMachine(state.selectedSocket))) {
+      state.selectedSocket = null;
+    }
+  }
+
+  state.selectedMachines = next;
+  state.powered = { '400vca': false, '220vcc': false, '110vcc': false };
+  state.avarieTripped = false;
+  state.hintState = null;
+  hideStatus();
+  renderExamSetup();
+  renderStandPanels();
+  renderBenchShelf();
+  refreshStandState();
+}
+
+function renderExamSetup() {
+  const show = state.mode === 'practice';
+  els.examSetupGrid.hidden = !show;
+  els.btnHint.hidden = !show;
+  if (!show) return;
+
+  const circuit = getActiveCircuit();
+  els.examRefSub.textContent = `${circuit.code} · ${circuit.refLabel}`;
+  els.examRefImg.src = circuit.refImage;
+  els.examRefImg.alt = `Schema de montaj ${circuit.title}`;
+  els.examRefBody.hidden = state.examRefCollapsed;
+  els.btnExamToggleImg.textContent = state.examRefCollapsed ? 'Afișează' : 'Ascunde';
+  els.btnExamToggleImg.setAttribute('aria-expanded', String(!state.examRefCollapsed));
+
+  const reqCount = requiredMachines(circuit).length;
+  els.examMachineTitle.textContent = reqCount === 1
+    ? 'Identifică mașina corectă (1 mașină)'
+    : `Identifică mașinile corecte (${reqCount} mașini)`;
+
+  els.machinePicker.innerHTML = '';
+  for (const opt of MACHINE_OPTIONS) {
+    const selected = state.selectedMachines.includes(opt.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'machine-pick-btn' + (selected ? ' is-selected' : '');
+    btn.setAttribute('aria-pressed', String(selected));
+    btn.innerHTML = `<span>${opt.label}</span><span class="machine-pick-tag">${selected ? 'Selectată' : opt.tag}</span>`;
+    btn.addEventListener('click', () => selectExamMachine(opt.id));
+    els.machinePicker.appendChild(btn);
+  }
+
+  if (state.selectedMachines.length === 0) {
+    els.machinePickedStatus.textContent = `Alege ${reqCount === 1 ? 'mașina' : 'cele 2 mașini'} din listă pentru a afișa bornele pe stand.`;
+  } else {
+    els.machinePickedStatus.textContent = `Pe stand acum: ${state.selectedMachines.map(machineLabel).join(' + ')}.`;
+  }
+}
+
 function renderStandPanels() {
   const circuit = getActiveCircuit();
   els.standRail.innerHTML = '';
 
+  const shownMachines = state.mode === 'practice'
+    ? state.selectedMachines
+    : requiredMachines(circuit);
+
+  const leftMachines = shownMachines.filter(m => m === 'ms' || m === 'mi');
+  const rightMachines = shownMachines.filter(m => m === 'mcc');
+
+  if (state.mode === 'practice' && shownMachines.length === 0) {
+    const placeholder = document.createElement('section');
+    placeholder.className = 'stand-panel panel-machine-empty';
+    placeholder.setAttribute('aria-label', 'Mașină neselectată');
+    placeholder.innerHTML = `
+      <div class="panel-silk-title">Mașină neselectată</div>
+      <p>Identifică mai întâi mașina corectă din caseta „Identifică mașina corectă” de deasupra.</p>
+    `;
+    els.standRail.appendChild(placeholder);
+  }
+
   // Left side: MS or MI (matching the photo layout where MS/MI sits left of Alimentare)
-  if (circuit.machinePanels.includes('ms')) {
-    els.standRail.appendChild(renderMSPanel());
-  } else if (circuit.machinePanels.includes('mi')) {
-    els.standRail.appendChild(renderMIPanel());
+  for (const m of leftMachines) {
+    if (m === 'ms') els.standRail.appendChild(renderMSPanel());
+    if (m === 'mi') els.standRail.appendChild(renderMIPanel());
   }
 
   // Center: Alimentare (always present!)
   els.standRail.appendChild(renderAlimentarePanel());
 
-  // Right: MCC (when active in the exercise)
-  if (circuit.machinePanels.includes('mcc')) {
-    els.standRail.appendChild(renderMCCPanel());
+  // Right: MCC (when active in the exercise or picked in Examen mode)
+  for (const m of rightMachines) {
+    if (m === 'mcc') els.standRail.appendChild(renderMCCPanel());
   }
 
-  // Far right: Modmeca (always visible when used or for full lab authenticity)
+  // Far right: Modmeca (when used in the circuit)
   if (circuit.machinePanels.includes('modmeca')) {
     els.standRail.appendChild(renderModmecaPanel());
   }
@@ -575,10 +747,16 @@ function drawWires() {
 
   // Update socket selection, target hints, and stacked-lead counts
   const guided = state.mode === 'guided' ? getNextGuidedStep(getActiveCircuit(), state.wires) : null;
+  const hintTarget = (state.mode === 'practice' && state.hintState && state.hintState.highlight && state.hintState.from)
+    ? state.hintState
+    : null;
   document.querySelectorAll('.socket-btn').forEach(btn => {
     const id = btn.dataset.socketId;
     btn.classList.toggle('is-selected', state.selectedSocket === id);
-    const isTarget = Boolean(guided && (guided.step.from === id || guided.step.to === id));
+    const isTarget = Boolean(
+      (guided && (guided.step.from === id || guided.step.to === id)) ||
+      (hintTarget && (hintTarget.from === id || hintTarget.to === id))
+    );
     btn.classList.toggle('is-target', isTarget);
 
     const cntEl = btn.parentElement?.querySelector('.socket-count');
@@ -791,6 +969,63 @@ function renderInspector() {
   els.btnClear.disabled = state.mode === 'solution' || state.wires.length === 0;
 }
 
+function renderHintBanner() {
+  if (state.mode !== 'practice' || !state.hintState) {
+    els.hintBanner.hidden = true;
+    return;
+  }
+  els.hintBanner.hidden = false;
+  els.hintTitle.textContent = state.hintState.title;
+  els.hintDesc.textContent = state.hintState.desc;
+  const canHighlight = Boolean(state.hintState.from && state.hintState.to);
+  els.btnHintHighlight.hidden = !canHighlight;
+  els.btnHintHighlight.textContent = state.hintState.highlight ? 'Ascunde marcajul' : 'Evidențiază bornele';
+}
+
+function triggerHint() {
+  if (state.mode !== 'practice') return;
+  const circuit = getActiveCircuit();
+  const machineCheck = checkMachineSelection(circuit);
+
+  if (!machineCheck.ok) {
+    state.hintsUsed++;
+    state.hintState = {
+      title: `Hint #${state.hintsUsed}: Identificarea mașinii`,
+      desc: machineCheck.kind === 'missing'
+        ? 'Privește simbolul mașinii din schema de montaj: M / G în cerc cu excitație/indus este mașină de curent continuu (MCC); 3~ cu înfășurare pe rotor este mașină sincronă (MS/GS); 3~ fără excitație pe rotor este mașină asincronă (MI).'
+        : 'Mașina aleasă acum nu corespunde simbolului din schema de montaj. Verifică din nou dacă are rotor cu excitație (MS/GS), rotor în scurtcircuit (MI) sau indus/colector (MCC).',
+      from: null,
+      to: null,
+      highlight: false
+    };
+    refreshStandState();
+    return;
+  }
+
+  const next = getNextGuidedStep(circuit, state.wires);
+  if (!next) {
+    state.hintState = {
+      title: 'Hint: Montaj complet',
+      desc: 'Toate legăturile necesare sunt conectate! Apasă „Verifică montajul” pentru rezultatul final.',
+      from: null,
+      to: null,
+      highlight: false
+    };
+    refreshStandState();
+    return;
+  }
+
+  state.hintsUsed++;
+  state.hintState = {
+    title: `Hint #${state.hintsUsed} (legătura ${next.index + 1} din ${next.total})`,
+    desc: `${next.step.hint}`,
+    from: next.step.from,
+    to: next.step.to,
+    highlight: false
+  };
+  refreshStandState();
+}
+
 function renderGuidedBanner() {
   if (state.mode !== 'guided') {
     els.guidedBanner.hidden = true;
@@ -896,6 +1131,12 @@ function handleSocketClick(socketId) {
   state.selectedSocket = null;
   state.powered = { '400vca': false, '220vcc': false, '110vcc': false };
   state.avarieTripped = false;
+  if (state.hintState && state.hintState.from) {
+    const next = getNextGuidedStep(getActiveCircuit(), state.wires);
+    if (!next || next.step.from !== state.hintState.from || next.step.to !== state.hintState.to) {
+      state.hintState = null;
+    }
+  }
   hideStatus();
   refreshStandState();
 }
@@ -919,6 +1160,16 @@ function handleSupplyToggle(key, turnOn) {
   }
 
   const circuit = getActiveCircuit();
+  const machineCheck = checkMachineSelection(circuit);
+  if (!machineCheck.ok) {
+    if (machineCheck.kind === 'wrong') {
+      triggerAvarie([machineCheck.title, ...machineCheck.details]);
+      return;
+    }
+    showStatus('warn', machineCheck.title, machineCheck.details);
+    return;
+  }
+
   const wires = activeWires();
   const hazards = checkHazards(wires);
 
@@ -981,6 +1232,16 @@ function triggerAvarie(reasons = null) {
 
 function runVerification() {
   const circuit = getActiveCircuit();
+  const machineCheck = checkMachineSelection(circuit);
+  if (!machineCheck.ok) {
+    showStatus(
+      machineCheck.kind === 'wrong' ? 'error' : 'warn',
+      machineCheck.title,
+      machineCheck.details
+    );
+    return;
+  }
+
   const wires = activeWires();
   const res = validateCircuit(circuit, wires);
 
@@ -993,6 +1254,9 @@ function runVerification() {
     const extra = circuit.supplies.length
       ? [`Acum poți porni butonul verde ON pentru ${circuit.supplies.map(s => s.toUpperCase()).join(' și ')} ca să testezi standul.`]
       : ['Această jumătate de schemă nu folosește surse CC/CA de pe panoul Alimentare (este corect conectată).'];
+    if (state.mode === 'practice') {
+      extra.push(`Hint-uri folosite: ${state.hintsUsed}.`);
+    }
     showStatus('ok', `Montaj corect! (${res.completedNets}/${res.totalNets} noduri electrice verificate)`, extra);
     return;
   }
@@ -1014,6 +1278,9 @@ function selectCircuit(id) {
   state.activeId = id;
   state.wires = [];
   state.selectedSocket = null;
+  state.selectedMachines = [];
+  state.hintState = null;
+  state.hintsUsed = 0;
   state.powered = { '400vca': false, '220vcc': false, '110vcc': false };
   state.avarieTripped = false;
   hideStatus();
@@ -1022,6 +1289,7 @@ function selectCircuit(id) {
 
 function refreshStandState() {
   renderSelectionHint();
+  renderHintBanner();
   renderGuidedBanner();
   renderInspector();
   drawWires();
@@ -1031,9 +1299,11 @@ function fullRender() {
   const circuit = getActiveCircuit();
   els.subtitle.textContent = `${circuit.code} · ${circuit.title} (${circuit.modeLabel})`;
   renderSidebar();
+  renderExamSetup();
   renderStandPanels();
   renderBenchShelf();
   renderSelectionHint();
+  renderHintBanner();
   renderGuidedBanner();
   renderInspector();
   requestAnimationFrame(drawWires);
@@ -1083,6 +1353,7 @@ function init() {
     btn.addEventListener('click', () => {
       state.mode = btn.dataset.mode;
       state.selectedSocket = null;
+      state.hintState = null;
       state.powered = { '400vca': false, '220vcc': false, '110vcc': false };
       document.querySelectorAll('.seg-btn').forEach(b => {
         const active = b.dataset.mode === state.mode;
@@ -1090,6 +1361,7 @@ function init() {
         b.setAttribute('aria-pressed', String(active));
       });
       hideStatus();
+      renderExamSetup();
       renderStandPanels();
       renderBenchShelf();
       refreshStandState();
@@ -1103,6 +1375,23 @@ function init() {
   });
 
   els.btnVerify.addEventListener('click', runVerification);
+  els.btnHint.addEventListener('click', triggerHint);
+  els.btnHintHighlight.addEventListener('click', () => {
+    if (!state.hintState) return;
+    state.hintState.highlight = !state.hintState.highlight;
+    refreshStandState();
+  });
+  els.btnHintDismiss.addEventListener('click', () => {
+    state.hintState = null;
+    refreshStandState();
+  });
+  els.btnExamZoom.addEventListener('click', openRefModal);
+  els.btnExamImgZoom.addEventListener('click', openRefModal);
+  els.btnExamToggleImg.addEventListener('click', () => {
+    state.examRefCollapsed = !state.examRefCollapsed;
+    renderExamSetup();
+    requestAnimationFrame(drawWires);
+  });
 
   els.btnUndo.addEventListener('click', () => {
     if (state.wires.length > 0) {

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stand Mașini Electrice: Simulator montaj laborator</title>
-  <link rel="stylesheet" href="styles.css?v=2026-12-26.2">
-  <script type="module" src="js/app.js?v=2026-12-26.2"></script>
+  <link rel="stylesheet" href="styles.css?v=2026-12-27.1">
+  <script type="module" src="js/app.js?v=2026-12-27.1"></script>
 </head>
 <body>
   <a class="skip-link" href="#stand-area">Sari la panoul standului</a>
@@ -61,6 +61,7 @@
         </div>
 
         <div class="bench-actions">
+          <button type="button" class="btn btn-hint" id="btn-hint">Hint</button>
           <button type="button" class="btn btn-ghost" id="btn-undo" disabled>Anulează ultimul fir</button>
           <button type="button" class="btn btn-ghost" id="btn-clear">Șterge toate firele</button>
           <label class="toggle-label" for="toggle-xray">
@@ -69,6 +70,48 @@
           </label>
         </div>
       </section>
+
+      <section id="exam-setup-grid" class="exam-setup-grid" hidden aria-label="Schema de montaj și alegerea mașinii">
+        <div class="exam-ref-card">
+          <div class="exam-card-head">
+            <div>
+              <h2>Schema de montaj</h2>
+              <span class="exam-ref-sub" id="exam-ref-sub"></span>
+            </div>
+            <div class="exam-card-actions">
+              <button type="button" class="btn btn-secondary btn-compact" id="btn-exam-zoom">Mărește</button>
+              <button type="button" class="btn btn-ghost btn-compact" id="btn-exam-toggle-img" aria-expanded="true" aria-controls="exam-ref-body">Ascunde</button>
+            </div>
+          </div>
+          <div class="exam-ref-body" id="exam-ref-body">
+            <button type="button" class="exam-img-btn" id="btn-exam-img-zoom" aria-label="Deschide schema originală mărită">
+              <img id="exam-ref-img" src="" alt="Schema de montaj pentru examen" width="900" height="480">
+            </button>
+          </div>
+        </div>
+
+        <div class="exam-machine-card" id="exam-machine-card">
+          <div class="exam-card-head">
+            <div>
+              <h2 id="exam-machine-title">Identifică mașina corectă</h2>
+              <span class="exam-ref-sub" id="exam-machine-sub">Alegerea mașinii greșite pică montajul la laborator.</span>
+            </div>
+          </div>
+          <div class="machine-picker" id="machine-picker" role="group" aria-label="Alege mașina de pe stand"></div>
+          <p class="machine-picked-status" id="machine-picked-status"></p>
+        </div>
+      </section>
+
+      <div id="hint-banner" class="hint-banner" hidden aria-live="polite">
+        <div class="guided-text">
+          <strong id="hint-title">Hint</strong>
+          <p id="hint-desc"></p>
+        </div>
+        <div class="hint-actions">
+          <button type="button" class="btn btn-secondary btn-compact" id="btn-hint-highlight">Evidențiază bornele</button>
+          <button type="button" class="btn btn-ghost btn-compact" id="btn-hint-dismiss">Ascunde</button>
+        </div>
+      </div>
 
       <div id="guided-banner" class="guided-banner" hidden aria-live="polite">
         <div class="guided-text">

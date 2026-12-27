@@ -190,6 +190,199 @@ input:disabled {
   color: var(--ink-body);
 }
 
+.btn-hint {
+  background: #FFF4E6;
+  border-color: #E8A85A;
+  color: #8C4600;
+}
+
+.btn-hint:hover:not(:disabled) {
+  background: #FFE8CC;
+  border-color: #D9822B;
+}
+
+.btn-compact {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+/* Exam inline schematic + machine selector */
+.exam-setup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.9fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.exam-ref-card,
+.exam-machine-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-md);
+  padding: 10px 12px 12px;
+}
+
+.exam-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.exam-card-head h2 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.exam-ref-sub {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.exam-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exam-ref-body {
+  background: #F8F9FA;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.exam-img-btn {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: center;
+}
+
+.exam-img-btn img {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  max-height: 290px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 2px;
+}
+
+.machine-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.machine-pick-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-panel);
+  background: var(--bg-panel);
+  color: var(--ink-strong);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.machine-pick-btn:hover {
+  background: var(--bg-panel-alt);
+  border-color: var(--ink-muted);
+}
+
+.machine-pick-btn.is-selected {
+  background: #E7F1FA;
+  border-color: var(--accent-primary);
+  color: #0B4A83;
+}
+
+.machine-pick-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-body);
+}
+
+.machine-pick-btn.is-selected .machine-pick-tag {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #FFFFFF;
+}
+
+.machine-picked-status {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+/* Placeholder panel when no machine has been selected yet in Exam mode */
+.panel-machine-empty {
+  flex: 1.15;
+  min-width: 245px;
+  border-style: dashed;
+  border-color: #8D99A6;
+  background: #F4F6F8;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 18px 14px;
+}
+
+.panel-machine-empty p {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  max-width: 220px;
+}
+
+/* Hint banner */
+.hint-banner {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hint-banner .guided-text strong {
+  color: var(--warning-ink);
+}
+
+.hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Segmented control */
 .segmented {
   display: inline-flex;
@@ -1365,7 +1558,8 @@ input:disabled {
     border-bottom: 1px solid var(--border-panel);
     max-height: 280px;
   }
-  .inspector-grid {
+  .inspector-grid,
+  .exam-setup-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .brand-sub {
