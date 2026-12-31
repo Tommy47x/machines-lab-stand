@@ -4,7 +4,7 @@ import { checkHazards, getNextGuidedStep, validateCircuit } from './validator.js
 import { getHighlightRects } from './highlights.js';
 
 // Bump APP_BUILD_VERSION whenever any schematic or panel layout changes so stale cached progress resets automatically.
-const APP_BUILD_VERSION = '2026-12-31.1';
+const APP_BUILD_VERSION = '2026-12-31.2';
 const STORAGE_KEY = 'stand_masini_electrice_verified_v2';
 
 const MACHINE_OPTIONS = [
