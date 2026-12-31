@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stand Mașini Electrice: Simulator montaj laborator</title>
-  <link rel="stylesheet" href="styles.css?v=2026-12-27.2">
-  <script type="module" src="js/app.js?v=2026-12-27.2"></script>
+  <link rel="stylesheet" href="styles.css?v=2026-12-31.1">
+  <script type="module" src="js/app.js?v=2026-12-31.1"></script>
 </head>
 <body>
   <a class="skip-link" href="#stand-area">Sari la panoul standului</a>
@@ -75,17 +75,21 @@
         <div class="exam-ref-card">
           <div class="exam-card-head">
             <div>
-              <h2>Schema de montaj</h2>
+              <h2 id="exam-ref-title">Schema de montaj</h2>
               <span class="exam-ref-sub" id="exam-ref-sub"></span>
             </div>
             <div class="exam-card-actions">
+              <button type="button" class="btn btn-secondary btn-compact" id="btn-toggle-highlight" aria-pressed="true" hidden>Highlight: Pornit</button>
               <button type="button" class="btn btn-secondary btn-compact" id="btn-exam-zoom">Mărește</button>
               <button type="button" class="btn btn-ghost btn-compact" id="btn-exam-toggle-img" aria-expanded="true" aria-controls="exam-ref-body">Ascunde</button>
             </div>
           </div>
           <div class="exam-ref-body" id="exam-ref-body">
             <button type="button" class="exam-img-btn" id="btn-exam-img-zoom" aria-label="Deschide schema originală mărită">
-              <img id="exam-ref-img" src="" alt="Schema de montaj pentru examen" width="900" height="480">
+              <span class="ref-img-wrap">
+                <img id="exam-ref-img" src="" alt="Schema de montaj" width="900" height="480">
+                <svg class="ref-highlight-svg" id="ref-highlight-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </span>
             </button>
           </div>
         </div>
@@ -176,7 +180,10 @@
         <button type="button" class="btn btn-secondary" id="btn-close-ref" aria-label="Închide fereastra">Închide (Esc)</button>
       </div>
       <div class="modal-body">
-        <img id="ref-modal-img" src="" alt="Schema originală de montaj" width="1200" height="700">
+        <span class="ref-img-wrap ref-img-wrap-modal">
+          <img id="ref-modal-img" src="" alt="Schema originală de montaj" width="1200" height="700">
+          <svg class="ref-highlight-svg" id="modal-highlight-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </span>
       </div>
     </div>
   </div>

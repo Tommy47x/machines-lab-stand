@@ -1,9 +1,10 @@
 import { BENCH_MODULES, JACK_COLOR, WIRE_COLORS, describeSocket } from './modules.js';
 import { CIRCUITS } from './circuits.js';
 import { checkHazards, getNextGuidedStep, validateCircuit } from './validator.js';
+import { getHighlightRects } from './highlights.js';
 
 // Bump APP_BUILD_VERSION whenever any schematic or panel layout changes so stale cached progress resets automatically.
-const APP_BUILD_VERSION = '2026-12-27.2';
+const APP_BUILD_VERSION = '2026-12-31.1';
 const STORAGE_KEY = 'stand_masini_electrice_verified_v2';
 
 const MACHINE_OPTIONS = [
@@ -20,6 +21,7 @@ const state = {
   selectedSocket: null,
   selectedMachines: [], // Chosen machine(s) in Examen mode: subset of ['ms', 'mi', 'mcc']
   examRefCollapsed: false,
+  showStepHighlight: true,
   hintState: null, // { title, desc, from, to, highlight }
   hintsUsed: 0,
   wires: [], // { id, from, to, color }
@@ -45,12 +47,17 @@ const els = {
   btnVerify: document.getElementById('btn-verify'),
   toggleXray: document.getElementById('toggle-xray'),
   examSetupGrid: document.getElementById('exam-setup-grid'),
+  examRefTitle: document.getElementById('exam-ref-title'),
   examRefSub: document.getElementById('exam-ref-sub'),
   examRefBody: document.getElementById('exam-ref-body'),
   examRefImg: document.getElementById('exam-ref-img'),
+  refHighlightSvg: document.getElementById('ref-highlight-svg'),
+  modalHighlightSvg: document.getElementById('modal-highlight-svg'),
+  btnToggleHighlight: document.getElementById('btn-toggle-highlight'),
   btnExamZoom: document.getElementById('btn-exam-zoom'),
   btnExamImgZoom: document.getElementById('btn-exam-img-zoom'),
   btnExamToggleImg: document.getElementById('btn-exam-toggle-img'),
+  examMachineCard: document.getElementById('exam-machine-card'),
   examMachineTitle: document.getElementById('exam-machine-title'),
   examMachineSub: document.getElementById('exam-machine-sub'),
   machinePicker: document.getElementById('machine-picker'),
@@ -140,18 +147,19 @@ function activeWires() {
 // ---------- UI helpers ----------
 function renderColorSwatches() {
   els.colorSwatches.innerHTML = '';
-  for (const c of WIRE_COLORS) {
+  WIRE_COLORS.forEach((c, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'swatch-btn' + (state.wireColor === c.id ? ' is-active' : '');
     btn.setAttribute('aria-pressed', String(state.wireColor === c.id));
-    btn.innerHTML = `<span class="swatch-dot" style="background:${c.hex}" aria-hidden="true"></span><span>${c.label}</span>`;
+    btn.title = `${c.label} (tasta ${idx + 1})`;
+    btn.innerHTML = `<span class="swatch-dot" style="background:${c.hex}" aria-hidden="true"></span><span>${c.label}</span><span class="swatch-key" aria-hidden="true">${idx + 1}</span>`;
     btn.addEventListener('click', () => {
       state.wireColor = c.id;
       renderColorSwatches();
     });
     els.colorSwatches.appendChild(btn);
-  }
+  });
 }
 
 function renderSidebar() {
@@ -606,19 +614,61 @@ function selectExamMachine(machineId) {
   refreshStandState();
 }
 
+function renderHighlightOverlay(svgEl) {
+  if (!svgEl) return;
+  svgEl.innerHTML = '';
+  if (state.mode !== 'guided' || !state.showStepHighlight) return;
+
+  const circuit = getActiveCircuit();
+  const next = getNextGuidedStep(circuit, state.wires);
+  if (!next) return;
+
+  const rects = getHighlightRects(circuit, next.step);
+  if (!rects.length) return;
+
+  const ns = 'http://www.w3.org/2000/svg';
+  for (const [x, y, w, h] of rects) {
+    const r = document.createElementNS(ns, 'rect');
+    r.setAttribute('x', String(x));
+    r.setAttribute('y', String(y));
+    r.setAttribute('width', String(w));
+    r.setAttribute('height', String(h));
+    r.setAttribute('rx', '1.4');
+    r.setAttribute('ry', '1.4');
+    r.classList.add('ref-highlight-rect-px');
+    svgEl.appendChild(r);
+  }
+}
+
 function renderExamSetup() {
-  const show = state.mode === 'practice';
+  const isExam = state.mode === 'practice';
+  const isGuided = state.mode === 'guided';
+  const show = isExam || isGuided;
+
   els.examSetupGrid.hidden = !show;
-  els.btnHint.hidden = !show;
+  els.examSetupGrid.classList.toggle('is-guided-only', isGuided);
+  els.examMachineCard.hidden = !isExam;
+  els.btnHint.hidden = !isExam;
+  els.btnToggleHighlight.hidden = !isGuided;
   if (!show) return;
 
   const circuit = getActiveCircuit();
+  els.examRefTitle.textContent = isGuided ? 'Schema de montaj (zona pasului curent evidențiată)' : 'Schema de montaj';
   els.examRefSub.textContent = `${circuit.code} · ${circuit.refLabel}`;
   els.examRefImg.src = circuit.refImage;
   els.examRefImg.alt = `Schema de montaj ${circuit.title}`;
   els.examRefBody.hidden = state.examRefCollapsed;
   els.btnExamToggleImg.textContent = state.examRefCollapsed ? 'Afișează' : 'Ascunde';
   els.btnExamToggleImg.setAttribute('aria-expanded', String(!state.examRefCollapsed));
+  els.btnToggleHighlight.textContent = state.showStepHighlight ? 'Highlight: Pornit' : 'Highlight: Oprit';
+  els.btnToggleHighlight.setAttribute('aria-pressed', String(state.showStepHighlight));
+
+  renderHighlightOverlay(els.refHighlightSvg);
+  if (!els.refModal.hidden) {
+    renderHighlightOverlay(els.modalHighlightSvg);
+  }
+
+  if (!isExam) return;
 
   const reqCount = requiredMachines(circuit).length;
   els.examMachineTitle.textContent = reqCount === 1
@@ -1295,6 +1345,10 @@ function refreshStandState() {
   renderSelectionHint();
   renderHintBanner();
   renderGuidedBanner();
+  if (state.mode === 'guided') {
+    renderHighlightOverlay(els.refHighlightSvg);
+    if (!els.refModal.hidden) renderHighlightOverlay(els.modalHighlightSvg);
+  }
   renderInspector();
   drawWires();
 }
@@ -1323,6 +1377,7 @@ function openRefModal() {
   els.refModalSub.textContent = `Fișier original: ${circuit.refLabel}`;
   els.refModalImg.src = circuit.refImage;
   els.refModalImg.alt = `Schema originală ${circuit.title}`;
+  renderHighlightOverlay(els.modalHighlightSvg);
   els.refModal.hidden = false;
   els.btnCloseRef.focus();
 }
@@ -1396,6 +1451,10 @@ function init() {
     renderExamSetup();
     requestAnimationFrame(drawWires);
   });
+  els.btnToggleHighlight.addEventListener('click', () => {
+    state.showStepHighlight = !state.showStepHighlight;
+    renderExamSetup();
+  });
 
   els.btnUndo.addEventListener('click', () => {
     if (state.wires.length > 0) {
@@ -1450,8 +1509,31 @@ function init() {
         renderSelectionHint();
         drawWires();
       }
+      return;
+    }
+    // Shortcuts 1..5 switch active wire color quickly from anywhere
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const num = parseInt(e.key, 10);
+      if (num >= 1 && num <= WIRE_COLORS.length) {
+        state.wireColor = WIRE_COLORS[num - 1].id;
+        renderColorSwatches();
+      }
     }
   });
+
+  // Keep sticky wire-color bar flush beneath topbar at any width/zoom
+  const topbar = document.querySelector('.topbar');
+  const syncTopbarHeight = () => {
+    if (topbar) {
+      document.documentElement.style.setProperty('--topbar-h', `${topbar.getBoundingClientRect().height}px`);
+    }
+  };
+  syncTopbarHeight();
+  if (topbar) {
+    const topRo = new ResizeObserver(syncTopbarHeight);
+    topRo.observe(topbar);
+  }
 
   // Keep SVG cables perfectly glued on resize or layout reflow
   const ro = new ResizeObserver(() => requestAnimationFrame(drawWires));
